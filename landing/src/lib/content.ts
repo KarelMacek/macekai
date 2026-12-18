@@ -1138,17 +1138,17 @@ export const t = {
 
   // ── Cookie consent banner ────────────────────────────────────────────────
   cookieConsent: {
+    headline: {
+      cs: "Pomůžeš mi zlepšit tento web?",
+      en: "Will you help me improve this site?",
+    },
     message: {
-      cs: "Používám Google Analytics, abych pochopil, jak lidé používají tento web. Spustí se až s tvým souhlasem.",
-      en: "I use Google Analytics to understand how people use this site. It only runs with your consent.",
+      cs: "Rád bych viděl, co tu lidem pomáhá a kde se ztrácejí. K tomu slouží cookies Google Analytics, které se uloží až po tvém souhlasu. Svou volbu můžeš kdykoli změnit v patičce webu.",
+      en: "I'd like to see what helps people here and where they get lost. That takes Google Analytics cookies, which are stored only once you agree. You can change your choice anytime in the site footer.",
     },
     policyLinkLabel: { cs: "Zásady ochrany soukromí", en: "Privacy policy" },
     accept: { cs: "Přijmout", en: "Accept" },
     reject: { cs: "Odmítnout", en: "Reject" },
-    ariaLabel: {
-      cs: "Nastavení souhlasu s cookies",
-      en: "Cookie consent settings",
-    },
   },
 
   // ── Privacy policy page ──────────────────────────────────────────────────

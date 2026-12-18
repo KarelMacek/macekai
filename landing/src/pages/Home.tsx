@@ -1451,6 +1451,43 @@ function Pricing({
     hasScrolledRef.current = true;
   }, [activeIndex]);
 
+  // Swiping/trackpad-scrolling moves the track without touching activeIndex,
+  // which left the dots and arrows pointing at the wrong step. Once scrolling
+  // settles, adopt whichever card ended up centered. Waiting for it to settle
+  // keeps this from fighting a swipe or a running smooth scroll; scroll-snap
+  // has centered the card by then, so the effect above has nothing to move.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    let timer: number | undefined;
+    const syncActive = () => {
+      const trackRect = track.getBoundingClientRect();
+      if (trackRect.width === 0) return; // hidden on mobile
+      const center = trackRect.left + trackRect.width / 2;
+      let nearest = 0;
+      let best = Infinity;
+      cardRefs.current.forEach((card, i) => {
+        if (!card) return;
+        const r = card.getBoundingClientRect();
+        const distance = Math.abs(r.left + r.width / 2 - center);
+        if (distance < best) {
+          best = distance;
+          nearest = i;
+        }
+      });
+      setActiveIndex(nearest);
+    };
+    const onScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(syncActive, 120);
+    };
+    track.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      track.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
   // Mobile has no horizontal carousel to re-center — it's a plain stacked
   // column — but it still needs to auto-advance the viewport to the next
   // step (e.g. after answering "Možná" on step 01), otherwise the visitor

@@ -866,8 +866,8 @@ export const t = {
         en: "A deeper look at your situation.",
       },
       body: {
-        cs: "Vyplníš rozšířený dotazník. Já se na tvoje odpovědi podívám zvenčí a do týdne ti pošlu krátké písemné zrcadlo: co v nich vidím, co stojí za pozornost a jaké otázky má smysl otevřít dál.",
-        en: "You'll fill out an extended questionnaire. I'll look at your answers from the outside, and within a week I'll send you a short written reflection: what I see in them, what stands out, and what questions are worth opening up next.",
+        cs: "Vyplníš rozšířený dotazník. Já se na tvoje odpovědi podívám zvenčí a do týdne ti pošlu písemný rozbor a osobní video: co v nich vidím, co stojí za pozornost a jaké otázky má smysl otevřít dál.",
+        en: "You'll fill out an extended questionnaire. I'll look at your answers from the outside, and within a week I'll send you a written analysis and a personal video: what I see in them, what stands out, and what questions are worth opening up next.",
       },
       notes: {
         cs: [

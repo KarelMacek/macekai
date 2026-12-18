@@ -1,7 +1,18 @@
-import { useEffect, useState } from "react";
-import { Link } from "wouter";
+/**
+ * Cookie consent prompt. On every page except /privacy it is a centered modal
+ * that asks for a choice before the visitor continues: the former thin bottom
+ * bar was easy to ignore, and an ignored bar means no analytics.
+ *
+ * Deliberate limits, so that the consent stays valid under GDPR/ePrivacy:
+ * - Accept and Reject sit side by side, same size, both one click.
+ * - Escape or a click outside never counts as consent (on a first visit they do
+ *   nothing; once a decision is stored they just close the prompt).
+ * - /privacy stays readable: there the prompt docks at the bottom, unblocking.
+ */
+import { useEffect, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Link, useLocation } from "wouter";
 import { useLang } from "@/contexts/LangContext";
-import { useFunnelDeclined } from "@/contexts/FunnelDeclinedContext";
 import { t, tx } from "@/lib/content";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -9,96 +20,131 @@ import {
   setStoredConsent,
   updateGaConsent,
   REOPEN_CONSENT_BANNER_EVENT,
+  type ConsentValue,
 } from "@/lib/cookieConsent";
+
+const buttonClass =
+  "min-h-[52px] flex-1 px-6 py-3 text-base font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transform-none";
 
 export default function CookieConsentBanner() {
   const { lang } = useLang();
-  const { declined } = useFunnelDeclined();
-  const [visible, setVisible] = useState(false);
+  const [location] = useLocation();
+  const [visible, setVisible] = useState(() => getStoredConsent() === null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const docked = location.replace(/\/$/, "") === "/privacy";
 
   useEffect(() => {
-    if (getStoredConsent() === null) setVisible(true);
-
-    function handleReopen() {
-      setVisible(true);
-    }
+    const handleReopen = () => setVisible(true);
     window.addEventListener(REOPEN_CONSENT_BANNER_EVENT, handleReopen);
     return () =>
       window.removeEventListener(REOPEN_CONSENT_BANNER_EVENT, handleReopen);
   }, []);
 
-  function handleAccept() {
-    setStoredConsent("granted");
-    updateGaConsent("granted");
-    trackEvent(lang, "cookie_consent_accept");
+  function decide(value: ConsentValue) {
+    setStoredConsent(value);
+    updateGaConsent(value);
+    trackEvent(
+      lang,
+      value === "granted" ? "cookie_consent_accept" : "cookie_consent_reject"
+    );
     setVisible(false);
   }
-
-  function handleReject() {
-    setStoredConsent("denied");
-    updateGaConsent("denied");
-    trackEvent(lang, "cookie_consent_reject");
-    setVisible(false);
-  }
-
-  if (!visible) return null;
 
   return (
-    <div
-      role="region"
-      aria-label={tx(t.cookieConsent.ariaLabel, lang)}
-      className="fixed inset-x-0 bottom-0 z-[90] border-t"
-      style={{
-        background: "var(--card)",
-        borderColor: "var(--border)",
-        transition: "opacity 300ms ease, filter 300ms ease",
-        opacity: declined ? 0.3 : undefined,
-        filter: declined ? "grayscale(1)" : undefined,
+    <DialogPrimitive.Root
+      // Remount when switching between blocking and docked, so Radix applies
+      // or releases its scroll lock and focus trap cleanly.
+      key={docked ? "docked" : "modal"}
+      open={visible}
+      modal={!docked}
+      onOpenChange={open => {
+        if (!open && getStoredConsent() !== null) setVisible(false);
       }}
     >
-      <div className="container flex flex-col items-center gap-4 py-4 sm:flex-row sm:justify-between">
-        <p
-          className="text-xs leading-relaxed text-muted-foreground sm:text-sm"
-          style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 300 }}
+      <DialogPrimitive.Portal>
+        {!docked && (
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm" />
+        )}
+        <DialogPrimitive.Content
+          ref={cardRef}
+          // Focus the card itself, so neither answer is preselected for
+          // keyboard users.
+          onOpenAutoFocus={e => {
+            e.preventDefault();
+            if (!docked) cardRef.current?.focus();
+          }}
+          onInteractOutside={e => {
+            if (docked) e.preventDefault();
+          }}
+          className={`fixed left-1/2 z-[110] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 overflow-y-auto border p-6 shadow-2xl outline-none sm:p-10 ${
+            docked ? "bottom-4" : "top-1/2 -translate-y-1/2"
+          }`}
+          style={{
+            background: "var(--card)",
+            borderColor: "oklch(0.78 0.12 85 / 0.5)",
+            borderRadius: "2px",
+          }}
         >
-          {tx(t.cookieConsent.message, lang)}{" "}
-          <Link
-            href="/privacy"
-            className="underline text-gold hover:opacity-80 transition-opacity duration-150"
+          <DialogPrimitive.Title
+            className="mb-4 text-2xl font-bold text-foreground sm:text-3xl"
+            style={{ fontFamily: "'Playfair Display', serif" }}
           >
-            {tx(t.cookieConsent.policyLinkLabel, lang)}
-          </Link>
-        </p>
-        <div className="flex shrink-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={handleReject}
-            className="px-5 py-2 text-sm font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-            style={{
-              background: "transparent",
-              color: "oklch(0.60 0.02 72)",
-              border: "1px solid oklch(1 0 0 / 15%)",
-              fontFamily: "'DM Sans', sans-serif",
-              borderRadius: "2px",
-            }}
+            {tx(t.cookieConsent.headline, lang)}
+          </DialogPrimitive.Title>
+          <DialogPrimitive.Description
+            className="mb-8 text-base leading-relaxed text-[oklch(0.78_0.02_75)]"
+            style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 300 }}
           >
-            {tx(t.cookieConsent.reject, lang)}
-          </button>
-          <button
-            type="button"
-            onClick={handleAccept}
-            className="px-5 py-2 text-sm font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-            style={{
-              background: "oklch(0.78 0.12 85)",
-              color: "oklch(0.12 0.015 60)",
-              fontFamily: "'DM Sans', sans-serif",
-              borderRadius: "2px",
-            }}
+            {tx(t.cookieConsent.message, lang)}
+          </DialogPrimitive.Description>
+          <div
+            className="flex flex-col gap-3 sm:flex-row"
+            style={{ fontFamily: "'DM Sans', sans-serif" }}
           >
-            {tx(t.cookieConsent.accept, lang)}
-          </button>
-        </div>
-      </div>
-    </div>
+            <button
+              type="button"
+              onClick={() => decide("granted")}
+              className={buttonClass}
+              style={{
+                background: "var(--gold)",
+                color: "oklch(0.12 0.015 60)",
+                border: "1px solid var(--gold)",
+                borderRadius: "2px",
+                outlineColor: "var(--gold)",
+              }}
+            >
+              {tx(t.cookieConsent.accept, lang)}
+            </button>
+            <button
+              type="button"
+              onClick={() => decide("denied")}
+              className={buttonClass}
+              style={{
+                background: "transparent",
+                color: "oklch(0.93 0.02 80)",
+                border: "1px solid oklch(0.93 0.02 80 / 0.5)",
+                borderRadius: "2px",
+                outlineColor: "var(--gold)",
+              }}
+            >
+              {tx(t.cookieConsent.reject, lang)}
+            </button>
+          </div>
+          {!docked && (
+            <p
+              className="mt-5 text-center text-sm"
+              style={{ fontFamily: "'DM Sans', sans-serif" }}
+            >
+              <Link
+                href="/privacy"
+                className="text-muted-foreground underline underline-offset-2 transition-colors duration-150 hover:text-gold"
+              >
+                {tx(t.cookieConsent.policyLinkLabel, lang)}
+              </Link>
+            </p>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

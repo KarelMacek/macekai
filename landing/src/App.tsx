@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -11,7 +12,24 @@ import Privacy from "./pages/Privacy";
 import SituationReview from "./pages/SituationReview";
 import CookieConsentBanner from "./components/CookieConsentBanner";
 
+// Client-side navigation keeps the old page's scroll offset, so a link clicked
+// far down the homepage used to open the next page at its very bottom (for
+// /situation-review: straight at the payment form). wouter dispatches a
+// "pushState" event on window for every link navigation; back/forward
+// (popstate) and the CS/EN switch (replaceState) keep their position.
+function useScrollToTopOnNavigate() {
+  useEffect(() => {
+    const onPush = () => {
+      if (window.location.hash) return;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    window.addEventListener("pushState", onPush);
+    return () => window.removeEventListener("pushState", onPush);
+  }, []);
+}
+
 function Router() {
+  useScrollToTopOnNavigate();
   return (
     <Switch>
       <Route path={"/"} component={Home} />
